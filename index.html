@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Econ Dash Final</title>
+    <style>
+        body { background-color: #121212; color: #e0e0e0; font-family: -apple-system, sans-serif; padding: 15px; margin: 0; line-height: 1.6; }
+        .header { text-align: center; font-size: 1.1rem; font-weight: bold; margin-bottom: 25px; color: #00ff88; letter-spacing: 1px; cursor: pointer; padding: 10px; border: 1px solid #333; border-radius: 8px; }
+        .category { margin-top: 25px; font-size: 0.85rem; color: #888; font-weight: bold; }
+        .hr-short { border: 0; border-top: 2px solid #00ff88; width: 30px; margin: 5px 0 10px 0; }
+        .item-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 5px; border-bottom: 1px solid #222; }
+        .label { font-size: 0.95rem; color: #bbb; }
+        .unit-text { font-size: 0.8rem; color: #666; margin-left: 5px; }
+        .value { font-size: 1rem; font-weight: 600; font-family: 'Roboto Mono', monospace; color: #ffffff; }
+        #status-msg { text-align:center; font-size:0.75rem; color:#888; margin-top:40px; cursor:pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="header" onclick="resetKey()">🔄 MY ECON DASHBOARD</div>
+
+    <div class="category">외환 (Forex)</div><hr class="hr-short">
+    <div class="item-row"><span class="label">달러지수<span class="unit-text">(UUP 대체)</span></span><span class="value" id="UUP">--</span></div>
+    <div class="item-row"><span class="label">100엔/원<span class="unit-text">(KRW/100JPY)</span></span><span class="value" id="JPY/KRW">--</span></div>
+    <div class="item-row"><span class="label">원/달러<span class="unit-text">(KRW/USD)</span></span><span class="value" id="USD/KRW">--</span></div>
+    <div class="item-row"><span class="label">원/유로<span class="unit-text">(KRW/EUR)</span></span><span class="value" id="EUR/KRW">--</span></div>
+    <div class="item-row"><span class="label">원/위안<span class="unit-text">(CNY/KRW)</span></span><span class="value" id="CNY/KRW">--</span></div>
+
+    <div class="category">주요 증시 (Stock/ETF)</div><hr class="hr-short">
+    <div class="item-row"><span class="label">S&P 500 (SPY)</span><span class="value" id="SPY">--</span></div>
+    <div class="item-row"><span class="label">NASDAQ (QQQ)</span><span class="value" id="QQQ">--</span></div>
+    <div class="item-row"><span class="label">KOSPI (EWY)</span><span class="value" id="EWY">--</span></div>
+    <div class="item-row"><span class="label">코스닥 지수<span class="unit-text">(KOSDAQ)</span></span><span class="value" id="KOSDAQ">--</span></div>
+
+    <div class="category">미국 국채 금리 (Treasury)</div><hr class="hr-short">
+    <div class="item-row"><span class="label">30Y Yield</span><span class="value" id="TYX">--</span></div>
+    <div class="item-row"><span class="label">10Y Yield</span><span class="value" id="TNX">--</span></div>
+    <div class="item-row"><span class="label">2Y Yield</span><span class="value" id="IRX">--</span></div>
+
+    <div class="category">Commodities & Crypto</div><hr class="hr-short">
+    <div class="item-row"><span class="label">GOLD ($/oz)</span><span class="value" id="GOLD">--</span></div>
+    <div class="item-row"><span class="label">BTC ($)</span><span class="value" id="BTC/USD">--</span></div>
+
+    <div id="status-msg">업데이트 대기 중...</div>
+
+    <script>
+        // 순서와 항목 반영
+        const symbolMap = {
+            "UUP": "UUP", "JPY/KRW": "JPY/KRW", "USD/KRW": "USD/KRW", "EUR/KRW": "EUR/KRW", "CNY/KRW": "CNY/KRW",
+            "SPY": "SPY", "QQQ": "QQQ", "EWY": "EWY", "KOSDAQ": "KOSDAQ",
+            "TYX": "TYX", "TNX": "TNX", "IRX": "IRX",
+            "GOLD": "GOLD", "BTC/USD": "BTC/USD"
+        };
+        
+        async function loadData() {
+            let key = localStorage.getItem('ECON_KEY_FINAL_STABLE');
+            if (!key) {
+                key = prompt("API 키를 입력해주세요. 한 번 저장하면 유지됩니다.");
+                if (key && key.trim().length > 5) {
+                    localStorage.setItem('ECON_KEY_FINAL_STABLE', key.trim());
+                    location.reload();
+                } else return;
+            }
+
+            document.getElementById('status-msg').innerText = "데이터 로딩 중...";
+            const syms = Object.keys(symbolMap);
+
+            for (let sym of syms) {
+                try {
+                    const res = await fetch(`https://api.twelvedata.com/quote?symbol=${sym}&apikey=${key}`);
+                    const data = await res.json();
+                    
+                    if (data.close) {
+                        let val = parseFloat(data.close);
+                        // 국채 금리 보정
+                        if (["TYX", "TNX", "IRX"].includes(sym)) val = val / 10;
+                        
+                        document.getElementById(sym).innerText = val.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    } else {
+                        document.getElementById(sym).innerText = "N/A";
+                    }
+                } catch (e) {
+                    document.getElementById(sym).innerText = "Err";
+                }
+                await new Promise(r => setTimeout(r, 600)); 
+            }
+            document.getElementById('status-msg').innerText = "업데이트 완료: " + new Date().toLocaleTimeString();
+        }
+
+        function resetKey() {
+            if(confirm("API 키를 초기화하시겠습니까?")) {
+                localStorage.removeItem('ECON_KEY_FINAL_STABLE');
+                location.reload();
+            }
+        }
+
+        window.onload = loadData;
+    </script>
+</body>
+</html>
